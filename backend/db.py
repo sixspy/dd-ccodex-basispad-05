@@ -24,9 +24,17 @@ PRODUCT_META = {
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    # autocommit 隔离层：事务边界完全由显式 BEGIN/COMMIT/ROLLBACK 控制，
+    # 使「占锁→业务写→提交→释锁」可纳入同一原子事务，杜绝锁与业务的中间态窗口。
+    conn = sqlite3.connect(
+        DB_PATH, check_same_thread=False, timeout=10.0, isolation_level=None
+    )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    # 写互斥：临界区使用 BEGIN IMMEDIATE 时，败方等待而非撞上立即失败
+    conn.execute("PRAGMA busy_timeout=10000")
+    # WAL：单写多读，真并发下写者在 BEGIN IMMEDIATE 处串行，杜绝检查-插入交错
+    conn.execute("PRAGMA journal_mode=WAL")
     return conn
 
 

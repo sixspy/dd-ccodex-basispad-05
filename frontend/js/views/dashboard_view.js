@@ -26,6 +26,7 @@ window.DashboardView = {
         { label: "强平排队", value: s.queued_liquidations ?? "-" },
         { label: "草稿费率", value: s.draft_funding ?? "-" },
         { label: "锁定结算", value: s.locked_settle_batches ?? "-" },
+        { label: "冻结标记簿", value: Array.isArray(s.frozen_mark_books) ? s.frozen_mark_books.join(",") || "无" : (s.frozen_mark_count ?? 0) },
         { label: "官方结算", value: s.official_settle_batches ?? "-" },
         { label: "钱包余额合计", value: (s.wallet_balance_sum ?? 0).toFixed?.(2) ?? s.wallet_balance_sum },
         { label: "合计未实现盈亏", value: (s.aggregate_upnl ?? 0).toFixed?.(2) ?? s.aggregate_upnl },

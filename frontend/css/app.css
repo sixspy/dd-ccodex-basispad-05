@@ -78,3 +78,6 @@ button.btn.danger { background: var(--danger); color: #2b0d0d; }
 .tag.bad { background: #3a2020; color: var(--danger); }
 .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+/* basispad-05：冻结簿整行置灰带左条，区别于普通状态点，禁止只改页角标动画交差 */
+.row-frozen { background: rgba(220, 80, 80, 0.08); }
+.row-frozen td:first-child { border-left: 3px solid var(--danger); padding-left: 8px; }

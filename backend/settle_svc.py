@@ -57,11 +57,15 @@ def create_batch(body: BatchBody, user=Depends(require_roles("admin", "trader"))
         # 预览条目
         funding_count = 0
         mtm_total = 0.0
+        frozen_books = []
         for p in conn.execute("SELECT * FROM positions").fetchall():
             mark = conn.execute(
-                "SELECT mark FROM mark_prices WHERE instrument_id=?", (p["instrument_id"],)
+                "SELECT mark,status FROM mark_prices WHERE instrument_id=?", (p["instrument_id"],)
             ).fetchone()
             m = mark["mark"] if mark else p["avg_entry"]
+            mark_status = mark["status"] if mark else "missing"
+            if mark_status == "frozen":
+                frozen_books.append(p["instrument_id"])
             upnl = unrealized_pnl(p["qty"], p["avg_entry"], m)
             fund = conn.execute(
                 "SELECT COALESCE(SUM(payment),0) s FROM funding_ledgers WHERE sleeve_id=? AND instrument_id=? AND status='accrued'",
@@ -70,16 +74,26 @@ def create_batch(body: BatchBody, user=Depends(require_roles("admin", "trader"))
             if fund:
                 funding_count += 1
             mtm_total += upnl
+            # 账实同源：结算条目盯市取数只认正式标记册，冻结条目注明冻结簿口径
+            item_note = f"mark_source=official_mark_prices mark_status={mark_status}"
             conn.execute(
                 "INSERT INTO settle_items(batch_id,sleeve_id,instrument_id,funding_payment,mtm_pnl,note)"
                 " VALUES(?,?,?,?,?,?)",
-                (bid, p["sleeve_id"], p["instrument_id"], fund, upnl, ""),
+                (bid, p["sleeve_id"], p["instrument_id"], fund, upnl, item_note),
             )
+        frozen_note = f"frozen_books={sorted(set(frozen_books))}" if frozen_books else "frozen_books=[]"
         conn.execute(
-            "UPDATE settle_batches SET funding_count=?, mtm_total=? WHERE id=?",
-            (funding_count, mtm_total, bid),
+            "UPDATE settle_batches SET funding_count=?, mtm_total=?, note=? WHERE id=?",
+            (funding_count, mtm_total, (body.note + " " if body.note else "") + frozen_note, bid),
         )
-        audit(conn, user["username"], "create", "settle_batch", bid, code)
+        audit(
+            conn,
+            user["username"],
+            "create",
+            "settle_batch",
+            bid,
+            f"{code} {frozen_note} mark_source=official_mark_prices",
+        )
         conn.commit()
         return row_to_dict(conn.execute("SELECT * FROM settle_batches WHERE id=?", (bid,)).fetchone())
 

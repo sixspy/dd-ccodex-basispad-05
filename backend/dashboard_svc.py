@@ -28,6 +28,12 @@ def summary(user=Depends(current_user)):
         locked_settle = conn.execute(
             "SELECT COUNT(*) c FROM settle_batches WHERE status='locked'"
         ).fetchone()["c"]
+        frozen_marks = conn.execute(
+            "SELECT COUNT(*) c FROM mark_prices WHERE status='frozen'"
+        ).fetchone()["c"]
+        frozen_mark_rows = conn.execute(
+            "SELECT instrument_id, mark FROM mark_prices WHERE status='frozen' ORDER BY instrument_id"
+        ).fetchall()
         official_settle = conn.execute(
             "SELECT COUNT(*) c FROM settle_batches WHERE official=1"
         ).fetchone()["c"]
@@ -47,6 +53,8 @@ def summary(user=Depends(current_user)):
             "queued_liquidations": queued_liq,
             "draft_funding": draft_funding,
             "locked_settle_batches": locked_settle,
+            "frozen_mark_count": frozen_marks,
+            "frozen_mark_books": [r["instrument_id"] for r in frozen_mark_rows],
             "official_settle_batches": official_settle,
             "wallet_balance_sum": wallet_bal,
             "aggregate_upnl": upnl,
